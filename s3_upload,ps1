@@ -1,0 +1,24 @@
+# PCのzstをAzure Blobにアップロードし、1時間だけ有効なURLを作る
+
+# ---------- ここを自分の環境に合わせて書き換える ----------
+$File           = 'C:\work\test.zst'
+$StorageAccount = '<ストレージアカウント名>'
+$Container      = '<コンテナー名>'
+# ----------------------------------------------------------
+
+$ErrorActionPreference = 'Stop'
+
+if (-not (Test-Path -LiteralPath $File -PathType Leaf)) { throw ('ファイルが見つかりません: ' + $File) }
+$BlobName = Split-Path -Path $File -Leaf
+
+# 1. アップロードする（同じ名前のBlobがあれば上書きする）
+az storage blob upload --account-name $StorageAccount --container-name $Container --name $BlobName --file $File --auth-mode login --overwrite --only-show-errors --output none
+if ($LASTEXITCODE -ne 0) { throw 'アップロードに失敗しました。' }
+Write-Host ('アップロードしました: ' + $Container + '/' + $BlobName)
+
+# 2. 1時間だけ有効なURLを作る
+$expiry = (Get-Date).ToUniversalTime().AddHours(1).ToString('yyyy-MM-ddTHH:mm') + 'Z'
+$url = az storage blob generate-sas --account-name $StorageAccount --container-name $Container --name $BlobName --permissions r --expiry $expiry --https-only --as-user --auth-mode login --full-uri --only-show-errors --output tsv
+if ($LASTEXITCODE -ne 0) { throw 'アップロードはできましたが、URLの作成に失敗しました。' }
+Write-Host '1時間だけ有効なURL:'
+Write-Host $url
