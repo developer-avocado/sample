@@ -22,3 +22,7 @@ $url = az storage blob generate-sas --account-name $StorageAccount --container-n
 if ($LASTEXITCODE -ne 0) { throw 'アップロードはできましたが、URLの作成に失敗しました。' }
 Write-Host '1時間だけ有効なURL:'
 Write-Host $url
+
+# VMがBlobから取り出し、S3Mockへ
+"curl -fsS -o /tmp/test.zst '$url' && AWS_ACCESS_KEY_ID=dummy AWS_SECRET_ACCESS_KEY=dummy aws --region ap-northeast-1 --endpoint-url http://localhost:9090 s3 cp /tmp/test.zst '$s3'" | Set-Content put.sh -NoNewline -Encoding ascii
+az vm run-command invoke -g rg-dcm-ve-001 -n vm-dcm-ve-je-001 --command-id RunShellScript --scripts '@put.sh'
